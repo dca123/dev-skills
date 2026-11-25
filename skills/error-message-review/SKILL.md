@@ -21,6 +21,8 @@ Inline warnings can supply just the missing threshold when the value is visible.
 
 Anchor the message in what the user tried, either in the heading or at the start of the message. If their work may be at risk or its status is unclear, say what you can confirm. Distinguish work that didn't save, work that saved but isn't visible yet, and a save the app couldn't confirm. Then state what blocked or interrupted the action; don't make the user infer it from the fix. Finish with the fix or when and where they can safely resume. Use this order as a starting point, not a sentence template.
 
+Put what an investigator needs in the error's metadata, not the message: the record IDs, the value that failed, what was expected, and why. Test it by asking whether someone with only the reported error could find the record and see why it failed. Carry the copy and the metadata on one error object, such as an error class with separate message fields and a `meta` object, and check that the error reporter sends the `meta`.
+
 ## Recovery
 
 Start from where the user is. Skip instructions for controls whose purpose is already clear on this screen. In the order the user will need them, give the details they must remember beyond this screen: any required preparation, the destination where recovery works, and the status or condition that makes the next action safe. Link to the destination if a direct link is available.
