@@ -17,6 +17,19 @@ Away from the field, as in a summary or list, start with the location as a short
 
 Inline warnings can supply just the missing threshold when the value is visible. In a confirmation, name the value, the threshold, and what proceeding does if there is a consequence. A warning should not sound like a block.
 
+## Helper text
+
+Helper text explains what the screen can't show on its own. Add it in these cases, beside the control it explains:
+
+- **The app prevents something.** A locked field, a disabled button, or a refused action says why where the user meets it. A control that does nothing without a reason is a defect.
+- **A value isn't the user's to enter.** Say where it comes from, and where to change it if it can be changed.
+- **A field is required for a reason its label doesn't carry,** such as another entry depending on it. Say the reason.
+- **A rule spans several fields and no one field's marker can express it.** State it once, next to those fields.
+
+Leave helper text out when the screen already makes the point, or when a validation message will name the problem at the moment it matters.
+
+An illustration of the second case, not wording to copy: a read-only total shows "Sum of the line items above" so the user knows to edit the lines instead.
+
 ## Application failures
 
 Anchor the message in what the user tried, either in the heading or at the start of the message. If their work may be at risk or its status is unclear, say what you can confirm. Distinguish work that didn't save, work that saved but isn't visible yet, and a save the app couldn't confirm. Then state what blocked or interrupted the action; don't make the user infer it from the fix. Finish with the fix or when and where they can safely resume. Use this order as a starting point, not a sentence template.
