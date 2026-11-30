@@ -4,14 +4,9 @@ If both the `profile_session_start` tool and the `profiling-tools` skill are ava
 
 Use the project's own profiling setup first when it has one: a project skill, scripts, or agent tools. Its build, deploy and device commands replace the generic ones below. The evidence requirements in [SKILL.md](SKILL.md) apply whichever tools you use.
 
-## Builds
+## Shells and bundles
 
-Use separate builds of the same commit for benchmark timings and attribution:
-
-- **Benchmark:** Use Release with no profilers attached for all baseline and comparison numbers. Development mode adds checks and disables optimizations.
-- **Profile:** For stock React Native, use the iOS scheme's `Debug` configuration or the Android `debug` variant with Hermes and Metro in development mode. Open DevTools from the Dev Menu and confirm the Performance and React Profiler panels connect before recording. React Native [disables DevTools in Release](https://reactnative.dev/docs/0.85/debugging); use these captures to locate work, not to time a speedup. In CompleteFlight, use the project toolkit's `Profile` mode for attribution and `Benchmark` mode for Release timings.
-
-Record the native build identity (version and build number, or binary hash) and the JS bundle identity (commit plus bundle hash) for every run. After a JS-only change, prove the app runs the new bundle: a reload that returns success, or a listening dev server, proves neither.
+Read [builds.md](builds.md) before building a shell, pushing a bundle or recording. It covers the profile shell, the benchmark shell, how to swap bundles without a native rebuild, and what proves a push. [CONTEXT.md](CONTEXT.md) defines the terms.
 
 ## Capturing
 
@@ -19,7 +14,7 @@ Record the native build identity (version and build number, or binary hash) and 
 - **React components:** React DevTools Profiler. Record the same flow and save the profile JSON. Component render time is not wall time.
 - **Source map:** keep the source map of the exact bundle that ran (for Hermes, the composed map the build produces). Without it, bundle frames cannot be mapped to source.
 - **Flow window:** note where the flow starts and ends in each trace, in milliseconds from the trace start. A marker the app emits at those points is the most reliable source; otherwise use the profiler's timeline. Save it beside the trace as `<trace>.flow.json` containing `{"window_ms": [start, end]}`.
-- **Driving the flow:** use the project's device automation (for example Maestro or Detox flows) so every run does the same work. Each run records proof that the work completed, such as the stored row or the shown screen.
+- **Driving the flow:** drive it with `agent-device`, so every run does the same work. Each run records evidence that the work completed, such as the stored row or the shown screen.
 
 ## Reducing traces: `scripts/reduce.py`
 
