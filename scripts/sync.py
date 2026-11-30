@@ -35,6 +35,7 @@ TEAM = [
     "principle-separate-before-serializing-shared-state",
     "principle-make-operations-idempotent",
     "performance",
+    "error-message-review",
 ]
 MARKER = ".dev-skills.json"
 

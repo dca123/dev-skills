@@ -55,7 +55,7 @@ class TraceReduction(unittest.TestCase):
             {"name": "ProfileChunk", "pid": 1, "tid": 1, "id": "a", "args": {"data": {
                 "cpuProfile": {"nodes": [{"id": 1, "callFrame": {"functionName": "save", "url": "index.bundle",
                                                                  "lineNumber": 0, "columnNumber": 0}}],
-                               "samples": [1, 1]}, "timeDeltas": [2000, 3000]}}}]}
+                               "samples": [1, 1, 1]}, "timeDeltas": [0, 2000, 3000]}}}]}
         file = self.out / "chrome.json"
         file.write_text(json.dumps(trace))
         result = reduce_traces([file], self.out / "chrome.sqlite", (0, 5), FIXTURES / "bundle.map")
@@ -68,7 +68,7 @@ class TraceReduction(unittest.TestCase):
             {"name": "ProfileChunk", "pid": 1, "tid": 1, "id": "a", "args": {"data": {
                 "cpuProfile": {"nodes": [{"id": 1, "callFrame": {"functionName": "save", "url": "index.bundle",
                                                                  "lineNumber": 0, "columnNumber": 0}}],
-                               "samples": [1, 1]}, "timeDeltas": [1000, 1000]}}}]}
+                               "samples": [1, 1]}, "timeDeltas": [0, 1000]}}}]}
         file = self.out / "late.json"
         file.write_text(json.dumps(trace))
         result = reduce_traces([file], self.out / "late.sqlite", (1000, 1002))
@@ -80,7 +80,7 @@ class TraceReduction(unittest.TestCase):
              "args": {"data": {"startTime": payload_start}}},
             {"name": "ProfileChunk", "ph": "P", "pid": 1, "tid": 1, "id": "a", "ts": profile_ts + 2000,
              "args": {"data": {"cpuProfile": {"nodes": [{"id": 1, "callFrame": {"functionName": "save"}}],
-                                              "samples": [1]}, "timeDeltas": [2000]}}}]}
+                                              "samples": [1, 1]}, "timeDeltas": [0, 2000]}}}]}
         file = self.out / "clock.json"
         file.write_text(json.dumps(trace))
         rows = reduce_traces([file], self.out / "clock.sqlite", window)["ranked"]
@@ -118,6 +118,31 @@ class TraceReduction(unittest.TestCase):
         rows = {r["name"]: (r["self_ms"], r["inclusive_ms"]) for r in reduce_traces([file], self.out / "n.sqlite", (0, 10))["ranked"]}
         self.assertEqual(rows, {"Row": (5, 5), "Screen": (0, 5)})
 
+    def test_a_cpu_sample_lasts_until_the_next_sample_as_in_devtools(self):
+        # React Native DevTools' CPUProfileDataModel places A at 1 ms and B at 10 ms, so A owns 1-10 ms.
+        profile = {"nodes": [{"id": 1, "callFrame": {"functionName": "A"}}, {"id": 2, "callFrame": {"functionName": "B"}}],
+                   "samples": [1, 2, 1], "timeDeltas": [1000, 9000, 1000]}
+        file = self.out / "intervals.cpuprofile"
+        file.write_text(json.dumps(profile))
+        rows = {r["name"]: r["self_ms"] for r in reduce_traces([file], self.out / "i.sqlite", (0, 11))["ranked"]}
+        self.assertEqual(rows, {"A": 9, "B": 1})
+
+    def test_components_mounted_during_the_recording_are_named_from_commit_operations(self):
+        def string_table(*names):
+            entries = [n for name in names for n in (len(name), *map(ord, name))]
+            return [len(entries), *entries]
+        # Renderer 1, root 1; ADD fiber 2 (function) and fiber 3 (memo) under the root, as React DevTools 6 encodes them.
+        operations = [1, 1, *string_table("ExpensiveScreen", "Memo(Row)"),
+                      1, 2, 5, 1, 0, 1, 0,
+                      1, 3, 8, 2, 0, 2, 0]
+        export = {"version": 5, "dataForRoots": [{"rootID": 1,
+            "snapshots": [[1, {"displayName": None}]], "operations": [operations],
+            "commitData": [{"timestamp": 2, "duration": 7, "fiberSelfDurations": [[2, 5], [3, 2]]}]}]}
+        file = self.out / "mounted.json"
+        file.write_text(json.dumps(export))
+        rows = [(r["name"], r["self_ms"]) for r in reduce_traces([file], self.out / "m.sqlite", (0, 10))["ranked"]]
+        self.assertEqual(rows, [("ExpensiveScreen", 5), ("Row", 2)])
+
     def test_react_fibers_without_source_locations_are_ranked_but_not_compared(self):
         def recording(label, source, baseline=None):
             export = {"version": 5, "dataForRoots": [{"rootID": 1,
@@ -141,12 +166,12 @@ class TraceReduction(unittest.TestCase):
                                   "children": [2, 3]},
                                  {"id": 2, "callFrame": {"functionName": "(anonymous)", "url": "src/a.ts", "lineNumber": 4, "columnNumber": 0}},
                                  {"id": 3, "callFrame": {"functionName": "(anonymous)", "url": "src/a.ts", "lineNumber": 4, "columnNumber": 9}}],
-                       "samples": [2, 3], "timeDeltas": [first * 1000, second * 1000]}
+                       "samples": [2, 3, 1], "timeDeltas": [0, first * 1000, second * 1000]}
             file = self.out / name
             file.write_text(json.dumps(profile))
             return file
-        before = reduce_traces([trace("before.cpuprofile", 10, 20)], self.out / "b.sqlite", "whole")
-        after = reduce_traces([trace("after.cpuprofile", 10, 30)], self.out / "a.sqlite", "whole", compare_to=before["sqlite"])
+        before = reduce_traces([trace("before.cpuprofile", 10, 20)], self.out / "b.sqlite", (0, 30))
+        after = reduce_traces([trace("after.cpuprofile", 10, 30)], self.out / "a.sqlite", (0, 40), compare_to=before["sqlite"])
         changed = [(d["location"][2], d["delta_ms"]) for d in after["diff"] if d["delta_ms"]]
         self.assertEqual(changed, [(10, 10)])
 
@@ -154,17 +179,17 @@ class TraceReduction(unittest.TestCase):
         source_map = self.out / "renamed.map"
         source_map.write_text(json.dumps({"version": 3, "sources": ["src/work.ts"], "names": [], "mappings": "AAAA"}))
 
-        def reduction(label, frames, baseline=None):
+        def reduction(label, names, deltas_ms, baseline=None):
             nodes = [{"id": n, "callFrame": {"functionName": name, "url": "index.bundle",
                                             "lineNumber": 0, "columnNumber": n}}
-                     for n, (name, _) in enumerate(frames, 1)]
+                     for n, name in enumerate(names, 1)]
             path = self.out / f"{label}.cpuprofile"
             path.write_text(json.dumps({"nodes": nodes, "samples": [node["id"] for node in nodes],
-                                        "timeDeltas": [ms * 1000 for _, ms in frames]}))
+                                        "timeDeltas": [ms * 1000 for ms in deltas_ms]}))
             return reduce_traces([path], self.out / f"{label}.sqlite", "whole", source_map, compare_to=baseline)
 
-        before = reduction("before", [("a", 20), ("b", 30)])
-        after = reduction("after", [("c", 50)], before["sqlite"])
+        before = reduction("before", ["a", "b"], [0, 25])
+        after = reduction("after", ["c"], [50], before["sqlite"])
         self.assertEqual([(row["location"], row["before_ms"], row["after_ms"], row["delta_ms"])
                           for row in after["diff"]], [(["src/work.ts", 1, 1], 50, 50, 0)])
 
@@ -173,7 +198,7 @@ class TraceReduction(unittest.TestCase):
                               "children": [2, 3]},
                              {"id": 2, "callFrame": {"functionName": "(anonymous)", "url": "index.bundle", "lineNumber": 0, "columnNumber": 5}},
                              {"id": 3, "callFrame": {"functionName": "(anonymous)", "url": "index.bundle", "lineNumber": 0, "columnNumber": 90}}],
-                   "samples": [2, 3], "timeDeltas": [1000, 9000]}
+                   "samples": [2, 3, 1], "timeDeltas": [0, 1000, 9000]}
         file = self.out / "unmapped.cpuprofile"
         file.write_text(json.dumps(profile))
         rows = [(r["self_ms"], r["mapped"], r["generated_col"]) for r in reduce_traces([file], self.out / "u.sqlite", "whole")["ranked"]

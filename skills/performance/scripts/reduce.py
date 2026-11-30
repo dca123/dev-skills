@@ -7,8 +7,8 @@ Inputs:
   - CPU: a Hermes/Chrome `.cpuprofile`, or a Chrome trace JSON with Profile/ProfileChunk events
     (React Native DevTools > Performance > Save profile).
   - React: a React DevTools Profiler export (Profiler > Save profile). Names come from the
-    initial snapshots. Fibers named only in commit operations appear as `fiber-<id>`;
-    those IDs are local to a recording and do not identify components across recordings.
+    initial snapshots and from components mounted during the recording. A fiber with no
+    name appears as `fiber-<id>`; those IDs are local to a recording.
   - `.gz` files are read directly.
 
 Window: milliseconds from the start of each trace. A file `<trace>.flow.json` containing
@@ -37,8 +37,10 @@ import argparse
 import bisect
 import os
 import gzip
+import itertools
 import json
 import math
+import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -167,11 +169,18 @@ def cpu_rows(data, source_map):
     if len(samples) != len(deltas):
         raise ValueError("CPU samples need one timeDelta per sample")
     bundles = BUNDLE_SUFFIXES + ((source_map.file,) if source_map and source_map.file else ())
-    elapsed = data["offset_ms"]
-    for node_id, delta in zip(samples, deltas):
-        duration = finite(delta) / 1000
-        if duration < 0:
-            raise ValueError("Negative CPU sample duration")
+    if any(finite(delta) < 0 for delta in deltas):
+        raise ValueError("Negative CPU sample interval")
+    # As in DevTools' CPUProfileDataModel: each timeDelta moves the clock to its sample's
+    # timestamp, and a sample lasts until the next one. The last sample lasts the mean
+    # interval; a lone sample has only its own delta to go on.
+    times = [data["offset_ms"] + ms for ms in itertools.accumulate(finite(d) / 1000 for d in deltas)]
+    if len(times) > 1:
+        last = (times[-1] - times[0]) / (len(times) - 1)
+    else:
+        last = finite(deltas[0]) / 1000 if deltas else 0
+    ends = times[1:] + [times[-1] + last] if times else []
+    for node_id, start, end in zip(samples, times, ends):
         stack, seen, current = [], set(), node_id
         while current is not None:
             if current in seen:
@@ -188,14 +197,63 @@ def cpu_rows(data, source_map):
             generated = (frame.get("url", ""), frame.get("lineNumber", -1), frame.get("columnNumber", -1))
             stack.append((frame.get("functionName") or "(anonymous)", mapping, generated))
             current = parents.get(current)
-        yield elapsed, duration, stack
-        elapsed += duration
+        yield start, end - start, stack
+
+
+# React DevTools bridge operations, as read by its Profiler's CommitTreeBuilder.
+ADD, REMOVE, REORDER, BASE_DURATION, ERRORS, SUBTREE_MODE = 1, 2, 3, 4, 5, 7
+ROOT_TYPE = 11
+HOC_TYPES = {1, 5, 6, 8, 15}  # class, function, forwardRef, memo, virtual
+
+
+def display_name(name, element_type):
+    """The name DevTools shows: `Forget(...)` and HOC wrappers such as `Memo(...)` removed."""
+    if name.startswith("Forget(") and name.endswith(")"):
+        name = name[7:-1]
+    if element_type in HOC_TYPES and "(" in name:
+        parts = [part for part in re.split(r"[()]", name) if part]
+        name = parts[-1] if parts else name
+    return name
+
+
+def mounted_names(operations):
+    """Names of fibers added during the recording, decoded from each commit's operations."""
+    names = {}
+    for ops in operations:
+        strings, i = [None], 3
+        end = i + ops[2] if len(ops) > 2 else 0
+        while i < end:
+            length = ops[i]
+            strings.append("".join(map(chr, ops[i + 1:i + 1 + length])))
+            i += 1 + length
+        while i < len(ops):
+            op = ops[i]
+            if op == ADD and ops[i + 2] == ROOT_TYPE:
+                i += 7
+            elif op == ADD:
+                fiber, element_type, name = ops[i + 1], ops[i + 2], strings[ops[i + 5]]
+                if name:
+                    names[fiber] = display_name(name, element_type)
+                i += 7
+            elif op == REMOVE:
+                i += 2 + ops[i + 1]
+            elif op == REORDER:
+                i += 3 + ops[i + 2]
+            elif op in (BASE_DURATION, SUBTREE_MODE):
+                i += 3
+            elif op == ERRORS:
+                i += 4
+            else:
+                break  # An operation this reader doesn't know: keep the names decoded so far.
+    return names
 
 
 def react_rows(data):
     """Per commit and fiber: (timestamp, self ms, actual ms, frame). Actual time includes children."""
     for root in data["dataForRoots"]:
-        names = {key: value.get("displayName") or f"fiber-{key}" for key, value in root.get("snapshots", [])}
+        names = mounted_names(root.get("operations", []))
+        names.update({key: value["displayName"] for key, value in root.get("snapshots", [])
+                      if value.get("displayName")})
         sources = dict(root.get("sourceLocations", []))
         for commit in root["commitData"]:
             own = {key: finite(ms) for key, ms in commit["fiberSelfDurations"]}
