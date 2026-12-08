@@ -1,6 +1,6 @@
 ---
 name: council
-description: Council: several models work one question blind through subagents, and a lead checks and merges their output. Use for a council, a second opinion, or a cross-model review or investigation.
+description: "Council: several models work one question blind through subagents, and a lead checks and merges their output. Use for a council, a second opinion, or a cross-model review or investigation."
 ---
 
 # Council
