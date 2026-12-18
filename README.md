@@ -15,7 +15,7 @@ These skills hold rules only. Project-specific conventions and worked examples s
 | `principle-separate-before-serializing-shared-state` | Concurrent writers: separate the state before reaching for a lock. |
 | `principle-make-operations-idempotent` | Operations that converge however often they run and wherever they stopped. |
 | `council` | Several models work one question blind through subagents, and a lead checks and merges their output: reviews, second opinions, investigations. |
-| `research` | Investigate external evidence. Answer narrow questions directly, split broad ones across researchers, and independently check disputed claims that could change the decision. |
+| `research` | Investigate external evidence. Answer narrow questions directly and use `council` for specialist coverage or independent checks. |
 | `performance` | Find why a flow is slow and prove an improvement. Ships `scripts/reduce.py` (profile → ranked, source-mapped SQLite) and `scripts/bench.py` (benchmark verdict). |
 
 The three principles and `performance` are adapted from [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT). Each of those skill folders carries `LICENSE-pstack`, so the notice travels with every copy.
