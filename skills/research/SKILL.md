@@ -11,6 +11,8 @@ Answer the question with evidence the reader can check. The lead owns the conclu
 
 Resolve “this” from the conversation. Ask only if the missing context would change what to investigate. Respect the user's scope, time budget and model choices. Research does not authorize implementation, publication or paid experiments.
 
+Delegate broad questions: those where separate lines of evidence, such as implementation, practitioner reports and counterevidence, could each change the answer. Delegate also when the user asks for independent investigations or a challenge to a conclusion.
+
 Investigate bounded questions directly. A current primary source can settle a precise factual question. No council or report directory required.
 
 ## Delegate through council
