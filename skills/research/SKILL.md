@@ -5,32 +5,28 @@ description: "Research a question using external evidence. Use for natural reque
 
 # Research
 
-Answer the question with evidence the reader can check. The lead owns the conclusion, including what remains uncertain and whether it matters to the decision.
+Answer the question with evidence the reader can check. You're done when every gap that could reverse the answer has been searched, and the answer names any that stayed open.
 
-## Choose the scope
+Read [the researcher instructions](references/researcher.md) before your first search. They set the evidence rules for you as well as for any seats.
 
-Resolve “this” from the conversation. Ask only if the missing context would change what to investigate. Respect the user's scope, time budget and model choices. Research does not authorize implementation, publication or paid experiments.
+## Choose the approach
 
-Delegate broad questions: those where separate lines of evidence, such as implementation, practitioner reports and counterevidence, could each change the answer. Delegate also when the user asks for independent investigations or a challenge to a conclusion.
+The user usually just says "research this". Choose from the question and start:
 
-Investigate bounded questions directly. A current primary source can settle a precise factual question. No council or report directory required.
+- **One good source could settle it**, such as a spec, a price or whether a feature exists: investigate directly.
+- **Several kinds of evidence could each change the answer**: lead a `council`, using the shape that fits.
+  - **Coverage sweep**, the usual choice: one slice per seat, by topic or by implementation, practitioner experience and counterevidence. Default to Sonnet 5.5, Terra 6.1 and Sonnet 5.5 at high effort.
+  - **Same brief for every seat**: the answer is a judgment call that one researcher could get wrong.
+  - **Stress test**: there is already a conclusion, and being wrong would be costly.
 
-## Delegate through council
+Give seats the absolute path to the researcher instructions in place of this skill. Keep private data out of briefs and searches.
 
-For delegated research, load the installed `council` skill and act as its lead. Use its model routing, blind assignments, output folder, verification and reporting rules. Don't start a second team. If council or delegation is unavailable or disallowed, investigate directly and state which independent checks were not possible.
+## Close the gaps
 
-Choose council settings for the question:
+Start with what the reports, or your own first pass, didn't find. List each gap, unsearched source and "what would change this" item that could reverse the answer, and run new web searches for each before re-checking what was found. Use the harness's search tools (in Pi, `tools.web_search` and `tools.fetch_content` through `codemode`), not `curl`. Anything your answer lists as able to change it must be something you searched.
 
-- **Coverage sweep** for broad questions. Split by implementation, practitioner experience and counterevidence, or by topic when that gives better coverage. Drop overlapping slices. For three slices, suggest Sonnet 5.5, Terra 6.1 and Sonnet 5.5 at high effort, subject to user and local routing rules. These are research defaults, not model specialties.
-- **Same brief, independent judgments** when the user asks for independent investigations. Each seat tackles the whole question without seeing the others' conclusions.
-- **Stress test** when asked to challenge a conclusion. Distinguish demonstrated failures from hypothetical risks. If no test is feasible, request a second opinion rather than claim proof.
+Then open the original source behind each claim the answer depends on. Two reports citing one source count once.
 
-In council's brief, include the decision, constraints, evidence that would distinguish the options and the absolute path to [the researcher instructions](references/researcher.md). Ask every seat to follow them instead of invoking this skill again. Keep private data out of shared briefs and public searches.
+## Answer
 
-## Verify and answer
-
-Open the original evidence behind claims that drive the decision, conflict, surprise, or rest on weak support. Check implementation against documentation when behavior matters. Trace repeated citations to their origin: two reports citing one experiment are one observation.
-
-If uncertainty remains after checking the sources and could reverse the answer, use council's **second opinion** for that claim alone. Give the verifier the disputed question and evidence to inspect, not an answer to defend. Otherwise state the gap without another round.
-
-Lead with the answer. Link decisive claims to sources, distinguish observations from recommendations, and explain material disagreements or missing evidence. Say what would change the conclusion. For council runs, save this synthesis alongside the seat reports and link the notes.
+Lead with the answer, and put any gap that is still open beside the conclusion it could change, with what you searched for. Link the claims that matter, and separate what sources show from what you recommend.
